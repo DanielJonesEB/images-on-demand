@@ -1,0 +1,253 @@
+openapi: 3.0.3
+info:
+  title: On-Demand Container Registry API
+  description: OCI-compliant container registry interface (read-only operations)
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+paths:
+  /v2/:
+    get:
+      summary: Check registry API version
+      description: Returns API version information per OCI specification
+      responses:
+        '200':
+          description: API version check successful
+          headers:
+            Docker-Distribution-API-Version:
+              schema:
+                type: string
+                example: registry/2.0
+
+  /v2/{name}/manifests/{reference}:
+    get:
+      summary: Get image manifest
+      description: Retrieve manifest for specified image and reference
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-z]+(-[a-z0-9]+)*$'
+          example: alpine-curl-git
+        - name: reference
+          in: path
+          required: true
+          schema:
+            type: string
+          example: latest
+      responses:
+        '200':
+          description: Manifest retrieved successfully
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                enum:
+                  - application/vnd.docker.distribution.manifest.v2+json
+                  - application/vnd.oci.image.manifest.v1+json
+            Docker-Content-Digest:
+              schema:
+                type: string
+                pattern: '^sha256:[a-f0-9]{64}$'
+          content:
+            application/vnd.docker.distribution.manifest.v2+json:
+              schema:
+                $ref: '#/components/schemas/ImageManifest'
+        '202':
+          description: Image building in progress, try again later
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                example: 30
+        '404':
+          description: Image not found and build failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v2/{name}/blobs/{digest}:
+    get:
+      summary: Get blob data
+      description: Retrieve blob content by digest
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: digest
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^sha256:[a-f0-9]{64}$'
+      responses:
+        '200':
+          description: Blob content
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Blob not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v2/{name}/tags/list:
+    get:
+      summary: List image tags
+      description: List available tags for an image
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of available tags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagsList'
+        '404':
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /health:
+    get:
+      summary: Health check
+      description: Service health status
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      description: Service metrics in Prometheus format
+      responses:
+        '200':
+          description: Metrics data
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  schemas:
+    ImageManifest:
+      type: object
+      required:
+        - schemaVersion
+        - mediaType
+        - config
+        - layers
+      properties:
+        schemaVersion:
+          type: integer
+          example: 2
+        mediaType:
+          type: string
+          example: application/vnd.docker.distribution.manifest.v2+json
+        config:
+          $ref: '#/components/schemas/Descriptor'
+        layers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Descriptor'
+
+    Descriptor:
+      type: object
+      required:
+        - mediaType
+        - size
+        - digest
+      properties:
+        mediaType:
+          type: string
+          example: application/vnd.docker.image.rootfs.diff.tar.gzip
+        size:
+          type: integer
+          example: 2802957
+        digest:
+          type: string
+          pattern: '^sha256:[a-f0-9]{64}$'
+          example: sha256:b49b96bfa4c6c7d5e6e7e8c1e9a7b9c8d7e6f5a4b3c2d1e0f9e8d7c6b5a4
+
+    TagsList:
+      type: object
+      required:
+        - name
+        - tags
+      properties:
+        name:
+          type: string
+          example: alpine-curl-git
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["latest", "v1.0"]
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - BLOB_UNKNOWN
+            - MANIFEST_UNKNOWN
+            - NAME_UNKNOWN
+            - TAG_UNKNOWN
+            - UNSUPPORTED
+        message:
+          type: string
+          example: "The specified image was not found"
+        detail:
+          type: object
+          additionalProperties: true
+
+    HealthStatus:
+      type: object
+      required:
+        - status
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+          example: "1.0.0"
+        uptime:
+          type: string
+          example: "2h34m12s"
+        backing_registry:
+          type: string
+          enum: [connected, disconnected]
+        build_service:
+          type: string
+          enum: [connected, disconnected]
