@@ -1,0 +1,14 @@
+{
+  "name": "Dev Container",
+  "image": "ubuntu:latest",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.11"
+    },
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "postCreateCommand": "npm install -g @devcontainers/cli && curl -LsSf https://astral.sh/uv/install.sh | sh"
+}
