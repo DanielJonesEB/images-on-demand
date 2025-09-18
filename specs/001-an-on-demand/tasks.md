@@ -44,27 +44,27 @@
   - `tests/integration/` - End-to-end tests
   - `tests/unit/` - Unit tests
 
-## Phase 3.1: Setup
-- [ ] T001 Create Go project structure with go.mod and directory layout per plan.md
-- [ ] T002 Initialize Go dependencies (Ginkgo, Gomega, OCI distribution libraries)
-- [ ] T003 [P] Configure linting (golangci-lint) and formatting (gofmt) tools
-- [ ] T004 [P] Create Makefile with build, test, and lint targets
-- [ ] T005 [P] Create Dockerfile for containerized deployment
+## Phase 3.1: Setup ✅ COMPLETED
+- [x] T001 Create Go project structure with go.mod and directory layout per plan.md
+- [x] T002 Initialize Go dependencies (Ginkgo, Gomega, OCI distribution libraries)
+- [x] T003 [P] Configure linting (golangci-lint) and formatting (gofmt) tools
+- [x] T004 [P] Create Makefile with build, test, and lint targets
+- [x] T005 [P] Create Dockerfile for containerized deployment
 
-## Phase 3.2: Tests First (TDD) ⚠️ MUST COMPLETE BEFORE 3.3
+## Phase 3.2: Tests First (TDD) ✅ COMPLETED
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
 
 ### Contract Tests for OCI Registry API
-- [ ] T006 [P] Contract test GET /v2/ version check in tests/contract/registry_version_test.go
-- [ ] T007 [P] Contract test GET /v2/{name}/manifests/{reference} in tests/contract/manifest_get_test.go
-- [ ] T008 [P] Contract test GET /v2/{name}/blobs/{digest} in tests/contract/blob_get_test.go
-- [ ] T009 [P] Contract test GET /v2/{name}/tags/list in tests/contract/tags_list_test.go
+- [x] T006 [P] Contract test GET /v2/ version check in tests/contract/registry_version_test.go
+- [x] T007 [P] Contract test GET /v2/{name}/manifests/{reference} in tests/contract/manifest_get_test.go
+- [x] T008 [P] Contract test GET /v2/{name}/blobs/{digest} in tests/contract/blob_get_test.go
+- [x] T009 [P] Contract test GET /v2/{name}/tags/list in tests/contract/tags_list_test.go
 
 ### Contract Tests for Go Interfaces
-- [ ] T010 [P] Contract test BackingRegistry interface in tests/contract/backing_registry_test.go
-- [ ] T011 [P] Contract test BuildService interface in tests/contract/build_service_test.go
-- [ ] T012 [P] Contract test ImageNormalizer interface in tests/contract/normalizer_test.go
-- [ ] T013 [P] Contract test RequestCoordinator interface in tests/contract/coordinator_test.go
+- [x] T010 [P] Contract test BackingRegistry interface in tests/contract/backing_registry_test.go
+- [x] T011 [P] Contract test BuildService interface in tests/contract/build_service_test.go
+- [x] T012 [P] Contract test ImageNormalizer interface in tests/contract/normalizer_test.go
+- [x] T013 [P] Contract test RequestCoordinator interface in tests/contract/coordinator_test.go
 
 ### Integration Tests (from quickstart scenarios)
 - [ ] T014 [P] Integration test: Existing image serving in tests/integration/existing_image_test.go
