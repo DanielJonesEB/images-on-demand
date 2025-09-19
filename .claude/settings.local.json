@@ -29,7 +29,10 @@
       "Bash(grep:*)",
       "Bash(xxd:*)",
       "Bash(timeout 60s go test:*)",
-      "Bash(timeout 120s go test -v ./tests/contract -run \"TestContract\" -ginkgo.focus=\"API|Version|List\" --timeout=2m)"
+      "Bash(timeout 120s go test -v ./tests/contract -run \"TestContract\" -ginkgo.focus=\"API|Version|List\" --timeout=2m)",
+      "Bash(timeout:*)",
+      "Bash(docker run:*)",
+      "Bash(BUILD_SERVICE_TYPE=docker ./bin/registry --port 9001 --backing-registry mock)"
     ],
     "deny": [],
     "ask": []

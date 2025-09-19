@@ -177,6 +177,9 @@ func createBuildService(config *lib.Config, logger *slog.Logger) (services.Build
 	case "mock":
 		logger.Info("Using mock build service")
 		return services.NewMockBuildService(), nil
+	case "docker":
+		logger.Info("Using docker build service")
+		return services.NewDockerBuildService()
 	default:
 		return nil, fmt.Errorf("unsupported build service type: %s", config.Build.ServiceType)
 	}

@@ -31,20 +31,6 @@ tests/
 └── unit/          # Component unit tests
 ```
 
-## Current Phase
-**Phase 3.2 Complete**: Contract tests implemented and verified failing, ready for Phase 3.3 (Core Implementation)
-
-### Completed Phases
-- **Phase 1**: Design and contracts defined ✅
-- **Phase 3.1**: Go project setup ✅ (T001-T005 completed)
-- **Phase 3.2**: Contract tests implemented ✅ (T006-T013 completed)
-
-### Current Phase 3.3: Core Implementation
-**CRITICAL**: Now that tests are failing, implement functionality to make them pass
-- Contract tests for OCI Registry API ✅ (T006-T009 completed)
-- Contract tests for Go interfaces ✅ (T010-T013 completed)
-- Integration tests from quickstart scenarios (T014-T018) *Ready with gexec*
-
 ### Task Status
 See detailed task breakdown and status in `specs/001-an-on-demand/tasks.md`
 - **Total**: 55 tasks across 5 phases
