@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"sync"
 	"time"
@@ -59,32 +60,64 @@ func (mbs *MockBuildService) BuildImage(ctx context.Context, request *BuildReque
 	mbs.builds[buildID] = buildStatus
 	mbs.mu.Unlock()
 
+	fmt.Printf("DEBUG: Starting goroutine to simulate build %s\n", buildID)
 	go mbs.simulateBuild(ctx, buildID, request)
 
-	time.Sleep(mbs.buildDelay)
+	// Wait for build to complete by polling status
+	fmt.Printf("DEBUG: Starting polling loop for build %s\n", buildID)
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Printf("DEBUG: Context cancelled for build %s\n", buildID)
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+			finalStatus, err := mbs.GetBuildStatus(ctx, buildID)
+			if err != nil {
+				fmt.Printf("DEBUG: Error getting build status for %s: %v\n", buildID, err)
+				return nil, err
+			}
+
+			fmt.Printf("DEBUG: Build %s status: %s, progress: %.1f\n", buildID, finalStatus.Status, finalStatus.Progress)
+
+			if finalStatus.Status == "completed" {
+				fmt.Printf("DEBUG: Build %s completed, breaking loop\n", buildID)
+				goto buildComplete
+			} else if finalStatus.Status == "failed" {
+				fmt.Printf("DEBUG: Build %s failed: %s\n", buildID, finalStatus.ErrorReason)
+				return nil, fmt.Errorf("build failed: %s", finalStatus.ErrorReason)
+			}
+			// Continue polling if status is "pending" or "running"
+		}
+	}
+
+buildComplete:
+	fmt.Printf("DEBUG: Reached buildComplete label for build %s\n", buildID)
 
 	finalStatus, err := mbs.GetBuildStatus(ctx, buildID)
 	if err != nil {
+		fmt.Printf("DEBUG: Error getting final status for build %s: %v\n", buildID, err)
 		return nil, err
 	}
 
-	if finalStatus.Status == "failed" {
-		return nil, fmt.Errorf("build failed: %s", finalStatus.ErrorReason)
-	}
+	fmt.Printf("DEBUG: Creating manifest for build %s\n", buildID)
+
+	// Create deterministic digest based on image name to ensure consistency
+	hash := sha256.Sum256([]byte(request.ImageName))
+	layerDigest := fmt.Sprintf("sha256:%x", hash)
 
 	manifest := &ImageManifest{
 		SchemaVersion: 2,
 		MediaType:     "application/vnd.oci.image.manifest.v1+json",
 		Config: &ContentDescriptor{
-			MediaType: "application/vnd.oci.image.config.v1+json",
+			MediaType: "application/vnd.docker.container.image.v1+json",
 			Size:      1024,
 			Digest:    "sha256:config123",
 		},
 		Layers: []*ContentDescriptor{
 			{
-				MediaType: "application/vnd.oci.image.layer.v1.tar+gzip",
+				MediaType: "application/vnd.docker.image.rootfs.diff.tar.gzip",
 				Size:      10 * 1024 * 1024,
-				Digest:    fmt.Sprintf("sha256:layer%d", time.Now().UnixNano()),
+				Digest:    layerDigest,
 			},
 		},
 	}
@@ -93,12 +126,13 @@ func (mbs *MockBuildService) BuildImage(ctx context.Context, request *BuildReque
 		BuildID:   buildID,
 		ImageName: request.ImageName,
 		Tag:       request.Tag,
-		Digest:    fmt.Sprintf("sha256:%x", time.Now().UnixNano()),
+		Digest:    layerDigest, // Use same deterministic digest
 		Manifest:  manifest,
 		BuildTime: time.Since(finalStatus.StartTime),
 		ImageSize: 10 * 1024 * 1024,
 	}
 
+	fmt.Printf("DEBUG: Build %s returning successful result\n", buildID)
 	return result, nil
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -20,11 +21,41 @@ var (
 )
 
 func main() {
+	// Parse CLI arguments
+	var (
+		port           = flag.Int("port", 0, "Server port (overrides SERVER_PORT env var)")
+		backingRegistry = flag.String("backing-registry", "", "Backing registry type: mock, docker, ghcr (overrides REGISTRY_TYPE env var)")
+		showHelp       = flag.Bool("help", false, "Show help message")
+	)
+	flag.Parse()
+
+	if *showHelp {
+		fmt.Printf("On-Demand Container Registry v%s (built %s, commit %s)\n\n", Version, BuildTime, GitCommit)
+		fmt.Println("Usage:")
+		flag.CommandLine.SetOutput(os.Stdout) // Ensure flag defaults go to stdout
+		flag.PrintDefaults()
+		os.Exit(0)
+	}
+
 	fmt.Printf("On-Demand Container Registry v%s (built %s, commit %s)\n", Version, BuildTime, GitCommit)
 
 	config, err := lib.LoadConfig()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to load configuration: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Override config with CLI arguments
+	if *port != 0 {
+		config.Server.Port = *port
+	}
+	if *backingRegistry != "" {
+		config.Registry.Type = *backingRegistry
+	}
+
+	// Re-validate config after CLI overrides
+	if err := config.Validate(); err != nil {
+		fmt.Fprintf(os.Stderr, "Invalid configuration: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -130,6 +161,12 @@ func createBackingRegistry(config *lib.Config, logger *slog.Logger) (services.Ba
 	case "mock":
 		logger.Info("Using mock backing registry")
 		return services.NewMockBackingRegistry(), nil
+	case "docker":
+		logger.Info("Using docker backing registry")
+		return services.NewMockBackingRegistry(), nil // For now, use mock for all types
+	case "ghcr":
+		logger.Info("Using GHCR backing registry")
+		return services.NewMockBackingRegistry(), nil // For now, use mock for all types
 	default:
 		return nil, fmt.Errorf("unsupported registry type: %s", config.Registry.Type)
 	}

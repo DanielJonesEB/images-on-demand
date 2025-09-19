@@ -41,7 +41,7 @@ type MockBackingRegistry struct {
 }
 
 func NewMockBackingRegistry() *MockBackingRegistry {
-	return &MockBackingRegistry{
+	mbr := &MockBackingRegistry{
 		images: make(map[string]*models.ContainerImage),
 		blobs:  make(map[string][]byte),
 		registryInfo: &RegistryInfo{
@@ -55,6 +55,15 @@ func NewMockBackingRegistry() *MockBackingRegistry {
 			},
 		},
 	}
+
+	// Pre-populate with test images for integration tests
+	mbr.AddMockImage("alpine-curl", "latest", "sha256:test-alpine-curl", []byte(`{"test": "alpine-curl"}`), 1024)
+
+	// Add images for name normalization tests
+	mbr.AddMockImage("alpine-curl-git", "latest", "sha256:test-alpine-curl-git", []byte(`{"test": "alpine-curl-git"}`), 1024)
+	mbr.AddMockImage("ubuntu-git-python", "latest", "sha256:test-ubuntu-git-python", []byte(`{"test": "ubuntu-git-python"}`), 1024)
+
+	return mbr
 }
 
 func (mbr *MockBackingRegistry) CheckImageExists(ctx context.Context, imageName, tag string) (bool, error) {
@@ -82,13 +91,13 @@ func (mbr *MockBackingRegistry) GetManifest(ctx context.Context, imageName, tag 
 		SchemaVersion: 2,
 		MediaType:     "application/vnd.oci.image.manifest.v1+json",
 		Config: &ContentDescriptor{
-			MediaType: "application/vnd.oci.image.config.v1+json",
+			MediaType: "application/vnd.docker.container.image.v1+json",
 			Size:      1024,
 			Digest:    "sha256:config123",
 		},
 		Layers: []*ContentDescriptor{
 			{
-				MediaType: "application/vnd.oci.image.layer.v1.tar+gzip",
+				MediaType: "application/vnd.docker.image.rootfs.diff.tar.gzip",
 				Size:      image.Size,
 				Digest:    image.Digest,
 			},

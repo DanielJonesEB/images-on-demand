@@ -55,7 +55,7 @@ func (mh *ManifestHandler) handleGetManifest(w http.ResponseWriter, r *http.Requ
 			return
 		}
 
-		if strings.Contains(err.Error(), "build") && strings.Contains(err.Error(), "progress") {
+		if strings.Contains(err.Error(), "build in progress") {
 			w.Header().Set("Retry-After", "30")
 			mh.writeError(w, "BUILD_IN_PROGRESS", "Image is being built, please retry", http.StatusAccepted)
 			return
@@ -76,12 +76,16 @@ func (mh *ManifestHandler) handleGetManifest(w http.ResponseWriter, r *http.Requ
 	digest := fmt.Sprintf("sha256:%x", hash)
 
 	w.Header().Set("Content-Type", manifest.MediaType)
-	w.Header().Set("Content-Length", strconv.Itoa(len(manifestBytes)))
 	w.Header().Set("Docker-Content-Digest", digest)
-	w.WriteHeader(http.StatusOK)
 
 	if r.Method == http.MethodGet {
+		w.Header().Set("Content-Length", strconv.Itoa(len(manifestBytes)))
+		w.WriteHeader(http.StatusOK)
 		w.Write(manifestBytes)
+	} else {
+		// HEAD request - set Content-Length to 0 and don't write body
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusOK)
 	}
 }
 
@@ -100,13 +104,8 @@ func (mh *ManifestHandler) parseManifestPath(path string) (imageName, reference 
 
 func (mh *ManifestHandler) writeError(w http.ResponseWriter, code, message string, statusCode int) {
 	errorResponse := map[string]interface{}{
-		"errors": []map[string]interface{}{
-			{
-				"code":    code,
-				"message": message,
-				"detail":  nil,
-			},
-		},
+		"code":    code,
+		"message": message,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

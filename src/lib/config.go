@@ -93,8 +93,16 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("unsupported registry type: %s", c.Registry.Type)
 	}
 
+	// Set default URLs for registry types if not provided
 	if c.Registry.Type != "mock" && c.Registry.URL == "" {
-		return fmt.Errorf("registry URL is required for non-mock registries")
+		switch c.Registry.Type {
+		case "docker":
+			c.Registry.URL = "https://registry-1.docker.io"
+		case "ghcr":
+			c.Registry.URL = "https://ghcr.io"
+		default:
+			return fmt.Errorf("registry URL is required for registry type: %s", c.Registry.Type)
+		}
 	}
 
 	validBuildTypes := map[string]bool{

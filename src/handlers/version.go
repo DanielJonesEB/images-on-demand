@@ -23,9 +23,15 @@ func (vh *VersionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (vh *VersionHandler) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Docker-Distribution-API-Version", "registry/2.0")
-	w.WriteHeader(http.StatusOK)
 
 	if r.Method == http.MethodGet {
-		w.Write([]byte(`{"version": "2.0"}`))
+		body := []byte(`{"version": "2.0"}`)
+		w.Header().Set("Content-Length", "20")
+		w.WriteHeader(http.StatusOK)
+		w.Write(body)
+	} else {
+		// HEAD request - set Content-Length to 0 and don't write body
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusOK)
 	}
 }
