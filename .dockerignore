@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+docs/
+specs/
+
+# Development files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Binaries
+bin/
+dist/
+
+# Test files
+*.test
+coverage.out
+coverage.html
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+
+# OS files
+.DS_Store
+Thumbs.db

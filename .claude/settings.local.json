@@ -6,7 +6,22 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(.specify/scripts/bash/update-agent-context.sh:*)",
-      "Bash(.specify/scripts/bash/check-task-prerequisites.sh:*)"
+      "Bash(.specify/scripts/bash/check-task-prerequisites.sh:*)",
+      "Bash(go mod init:*)",
+      "Bash(tree:*)",
+      "Bash(find:*)",
+      "Bash(apt list:*)",
+      "Bash(apt:*)",
+      "Bash(apt install:*)",
+      "Bash(go:*)",
+      "Bash(make test:*)",
+      "Bash(curl:*)",
+      "WebSearch",
+      "Bash(ginkgo run:*)",
+      "Read(///**)",
+      "Read(//workspaces/**)",
+      "Bash(timeout 30s go test -v ./tests/integration/...)",
+      "Bash(timeout 15s go test -v ./tests/integration -run \"TestIntegration\" -ginkgo.focus=\"should return 200 OK with health status\")"
     ],
     "deny": [],
     "ask": []

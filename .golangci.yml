@@ -1,0 +1,61 @@
+run:
+  timeout: 3m
+  tests: true
+  skip-dirs:
+    - vendor
+
+linters-settings:
+  goimports:
+    local-prefixes: on-demand-container-registry
+  govet:
+    check-shadowing: true
+  golint:
+    min-confidence: 0.8
+  gocyclo:
+    min-complexity: 15
+  maligned:
+    suggest-new: true
+  dupl:
+    threshold: 100
+  goconst:
+    min-len: 2
+    min-occurrences: 2
+
+linters:
+  enable:
+    - goimports
+    - govet
+    - golint
+    - gocyclo
+    - gofmt
+    - ineffassign
+    - misspell
+    - goconst
+    - deadcode
+    - varcheck
+    - structcheck
+    - errcheck
+    - gosimple
+    - staticcheck
+    - unused
+    - typecheck
+  disable:
+    - maligned  # deprecated
+    - interfacer  # deprecated
+
+issues:
+  exclude-rules:
+    # Exclude some linters from running on tests files.
+    - path: _test\.go
+      linters:
+        - golint
+        - dupl
+        - goconst
+    # Exclude known linters from generated files.
+    - path: ".*\\.pb\\.go"
+      linters:
+        - golint
+        - govet
+    # Show all issues from testify in tests
+    - path: _test\.go
+      text: "should not use dot imports"

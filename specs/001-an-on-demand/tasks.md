@@ -13,11 +13,11 @@
    ✅ contracts/: 2 files → contract test tasks
    ✅ research.md: 9 decisions → setup tasks
 3. Generate tasks by category:
-   ✅ Setup: Go project, dependencies, linting
-   ✅ Tests: contract tests, integration tests
-   ✅ Core: models, services, HTTP handlers
-   ✅ Integration: logging, middleware, config
-   ✅ Polish: unit tests, validation, docs
+   ✅ Setup: Go project, dependencies, linting (T001-T005)
+   ✅ Tests: contract tests, integration tests (T006-T018)
+   🔄 Core: models, services, HTTP handlers (T019-T036)
+   📋 Integration: logging, middleware, config (T037-T046)
+   📋 Polish: unit tests, validation, docs (T047-T055)
 4. Apply task rules:
    ✅ Different files = mark [P] for parallel
    ✅ Same file = sequential (no [P])
@@ -53,6 +53,7 @@
 
 ## Phase 3.2: Tests First (TDD) ✅ COMPLETED
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
+**STATUS: All tests implemented and verified to fail for correct TDD reasons**
 
 ### Contract Tests for OCI Registry API
 - [x] T006 [P] Contract test GET /v2/ version check in tests/contract/registry_version_test.go
@@ -66,12 +67,12 @@
 - [x] T012 [P] Contract test ImageNormalizer interface in tests/contract/normalizer_test.go
 - [x] T013 [P] Contract test RequestCoordinator interface in tests/contract/coordinator_test.go
 
-### Integration Tests (from quickstart scenarios)
-- [ ] T014 [P] Integration test: Existing image serving in tests/integration/existing_image_test.go
-- [ ] T015 [P] Integration test: On-demand image building in tests/integration/build_trigger_test.go
-- [ ] T016 [P] Integration test: Concurrent request deduplication in tests/integration/concurrent_requests_test.go
-- [ ] T017 [P] Integration test: Name normalization in tests/integration/name_normalization_test.go
-- [ ] T018 [P] Integration test: Health check endpoint in tests/integration/health_test.go
+### Integration Tests (from quickstart scenarios) ✅ COMPLETED AND VERIFIED
+- [x] T014 [P] Integration test: Existing image serving in tests/integration/existing_image_test.go
+- [x] T015 [P] Integration test: On-demand image building in tests/integration/build_trigger_test.go
+- [x] T016 [P] Integration test: Concurrent request deduplication in tests/integration/concurrent_requests_test.go
+- [x] T017 [P] Integration test: Name normalization in tests/integration/name_normalization_test.go
+- [x] T018 [P] Integration test: Health check endpoint in tests/integration/health_test.go
 
 ## Phase 3.3: Core Implementation (ONLY after tests are failing)
 
@@ -193,5 +194,8 @@ Task: "Integration test: Name normalization in tests/integration/name_normalizat
 
 ---
 **Total Tasks**: 55 tasks across 5 phases
+**Progress**: Phase 3.1-3.2 complete (18/55 tasks), Phase 3.3 ready to start
+**Current Status**: All tests implemented and verified failing (proper TDD setup)
+**Next Phase**: Core Implementation (T019-T036) - Models, Services, Handlers
 **Estimated Effort**: 15-20 working days for full implementation
 **Critical Path**: Setup → Contract Tests → Models → Services → Handlers → Integration Tests
