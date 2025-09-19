@@ -1,0 +1,103 @@
+package handlers
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"on-demand-container-registry/src/services"
+)
+
+type ManifestHandler struct {
+	registryService *services.RegistryService
+}
+
+func NewManifestHandler(registryService *services.RegistryService) *ManifestHandler {
+	return &ManifestHandler{
+		registryService: registryService,
+	}
+}
+
+func (mh *ManifestHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+		mh.handleGetManifest(w, r)
+	default:
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (mh *ManifestHandler) handleGetManifest(w http.ResponseWriter, r *http.Request) {
+	imageName, reference := mh.parseManifestPath(r.URL.Path)
+	if imageName == "" || reference == "" {
+		mh.writeError(w, "INVALID_PATH", "Invalid manifest path", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+	manifest, err := mh.registryService.GetManifest(ctx, imageName, reference)
+
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "no tags found") {
+			mh.writeError(w, "MANIFEST_UNKNOWN", fmt.Sprintf("manifest unknown: %s", err.Error()), http.StatusNotFound)
+			return
+		}
+
+		if strings.Contains(err.Error(), "build") && strings.Contains(err.Error(), "progress") {
+			w.Header().Set("Retry-After", "30")
+			mh.writeError(w, "BUILD_IN_PROGRESS", "Image is being built, please retry", http.StatusAccepted)
+			return
+		}
+
+		mh.writeError(w, "INTERNAL_ERROR", err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	manifestBytes, err := json.Marshal(manifest)
+	if err != nil {
+		mh.writeError(w, "INTERNAL_ERROR", "Failed to serialize manifest", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", manifest.MediaType)
+	w.Header().Set("Content-Length", strconv.Itoa(len(manifestBytes)))
+	w.Header().Set("Docker-Content-Digest", "sha256:"+fmt.Sprintf("%x", manifestBytes))
+	w.WriteHeader(http.StatusOK)
+
+	if r.Method == http.MethodGet {
+		w.Write(manifestBytes)
+	}
+}
+
+func (mh *ManifestHandler) parseManifestPath(path string) (imageName, reference string) {
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	if len(parts) < 4 || parts[0] != "v2" || parts[len(parts)-2] != "manifests" {
+		return "", ""
+	}
+
+	nameParts := parts[1 : len(parts)-2]
+	imageName = strings.Join(nameParts, "/")
+	reference = parts[len(parts)-1]
+
+	return imageName, reference
+}
+
+func (mh *ManifestHandler) writeError(w http.ResponseWriter, code, message string, statusCode int) {
+	errorResponse := map[string]interface{}{
+		"errors": []map[string]interface{}{
+			{
+				"code":    code,
+				"message": message,
+				"detail":  nil,
+			},
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+
+	json.NewEncoder(w).Encode(errorResponse)
+}

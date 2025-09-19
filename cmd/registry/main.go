@@ -1,58 +1,146 @@
 package main
 
 import (
-	"flag"
+	"context"
 	"fmt"
-	"log"
-	"net/http"
+	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
+
+	"on-demand-container-registry/src/lib"
+	"on-demand-container-registry/src/services"
+)
+
+var (
+	Version   = "dev"
+	BuildTime = "unknown"
+	GitCommit = "unknown"
 )
 
 func main() {
-	var port = flag.String("port", "8080", "Port to run registry on")
-	var backingRegistry = flag.String("backing-registry", "docker", "Type of backing registry")
-	flag.Parse()
+	fmt.Printf("On-Demand Container Registry v%s (built %s, commit %s)\n", Version, BuildTime, GitCommit)
 
-	fmt.Printf("Starting on-demand container registry...\n")
-	fmt.Printf("Port: %s\n", *port)
-	fmt.Printf("Backing Registry: %s\n", *backingRegistry)
-
-	// Set up basic HTTP handlers that return appropriate errors
-	// This allows tests to connect but get expected failures
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte(`{"status":"error","message":"Registry implementation not available"}`))
-	})
-
-	http.HandleFunc("/v2/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Docker-Distribution-API-Version", "registry/2.0")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte(`{"errors":[{"code":"UNAVAILABLE","message":"Registry implementation not available"}]}`))
-	})
-
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNotImplemented)
-		w.Write([]byte(`{"error":"Registry endpoints not implemented yet"}`))
-	})
-
-	// Start server that will fail after a short time
-	server := &http.Server{
-		Addr:    ":" + *port,
-		Handler: nil,
+	config, err := lib.LoadConfig()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to load configuration: %v\n", err)
+		os.Exit(1)
 	}
 
-	go func() {
-		// Let server run briefly then exit with error
-		time.Sleep(2 * time.Second)
-		log.Println("ERROR: Registry implementation not available - exiting")
+	logger := setupLogger(config)
+	logger.Info("Starting registry service",
+		"version", Version,
+		"server_addr", config.GetServerAddr(),
+		"registry_type", config.Registry.Type,
+		"build_service", config.Build.ServiceType,
+	)
+
+	registryService, err := createRegistryService(config, logger)
+	if err != nil {
+		logger.Error("Failed to create registry service", "error", err)
 		os.Exit(1)
+	}
+
+	server := lib.NewServer(config, logger, registryService)
+
+	_, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() {
+		sigChan := make(chan os.Signal, 1)
+		signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+		<-sigChan
+
+		logger.Info("Received shutdown signal")
+		cancel()
+
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer shutdownCancel()
+
+		if err := server.Stop(shutdownCtx); err != nil {
+			logger.Error("Error during server shutdown", "error", err)
+		}
 	}()
 
-	fmt.Printf("Starting server on port %s (will fail - implementation pending)\n", *port)
-	if err := server.ListenAndServe(); err != nil {
-		log.Printf("Server error: %v", err)
+	logger.Info("Registry service ready", "addr", server.GetAddr())
+
+	if err := server.Start(); err != nil {
+		logger.Error("Server failed", "error", err)
 		os.Exit(1)
+	}
+}
+
+func setupLogger(config *lib.Config) *slog.Logger {
+	var level slog.Level
+	switch config.Logging.Level {
+	case "debug":
+		level = slog.LevelDebug
+	case "info":
+		level = slog.LevelInfo
+	case "warn":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	default:
+		level = slog.LevelInfo
+	}
+
+	opts := &slog.HandlerOptions{
+		Level: level,
+	}
+
+	var handler slog.Handler
+	if config.Logging.Format == "json" {
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+	} else {
+		handler = slog.NewTextHandler(os.Stdout, opts)
+	}
+
+	return slog.New(handler)
+}
+
+func createRegistryService(config *lib.Config, logger *slog.Logger) (*services.RegistryService, error) {
+	backingRegistry, err := createBackingRegistry(config, logger)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create backing registry: %w", err)
+	}
+
+	buildService, err := createBuildService(config, logger)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create build service: %w", err)
+	}
+
+	normalizer := services.NewImageNormalizer()
+	coordinator := services.NewRequestCoordinator()
+
+	serviceConfig := &services.RegistryServiceConfig{
+		BackingRegistry:    backingRegistry,
+		BuildService:       buildService,
+		ImageNormalizer:    normalizer,
+		RequestCoordinator: coordinator,
+		Logger:             logger,
+	}
+
+	return services.NewRegistryService(serviceConfig), nil
+}
+
+func createBackingRegistry(config *lib.Config, logger *slog.Logger) (services.BackingRegistry, error) {
+	switch config.Registry.Type {
+	case "mock":
+		logger.Info("Using mock backing registry")
+		return services.NewMockBackingRegistry(), nil
+	default:
+		return nil, fmt.Errorf("unsupported registry type: %s", config.Registry.Type)
+	}
+}
+
+func createBuildService(config *lib.Config, logger *slog.Logger) (services.BuildService, error) {
+	switch config.Build.ServiceType {
+	case "mock":
+		logger.Info("Using mock build service")
+		return services.NewMockBuildService(), nil
+	default:
+		return nil, fmt.Errorf("unsupported build service type: %s", config.Build.ServiceType)
 	}
 }
