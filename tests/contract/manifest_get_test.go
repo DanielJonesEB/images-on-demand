@@ -3,12 +3,75 @@ package contract_test
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"on-demand-container-registry/src/lib"
+	"on-demand-container-registry/src/services"
 )
+
+// createManifestTestServer creates a test server with real implementations for contract testing
+func createManifestTestServer() *httptest.Server {
+	// Create a minimal logger for testing
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
+
+	// Create test configuration
+	config := &lib.Config{
+		Server: lib.ServerConfig{
+			Host:         "localhost",
+			Port:         8080,
+			ReadTimeout:  30,
+			WriteTimeout: 30,
+			IdleTimeout:  120,
+		},
+		Registry: lib.RegistryConfig{
+			Type:      "mock",
+			URL:       "",
+			Namespace: "test",
+		},
+		Build: lib.BuildConfig{
+			ServiceType: "mock",
+			Timeout:     60,
+			Retries:     1,
+		},
+		Logging: lib.LoggingConfig{
+			Level:  "error",
+			Format: "text",
+		},
+	}
+
+	// Create services
+	mockRegistry := services.NewMockBackingRegistry()
+	mockBuilder := services.NewMockBuildService()
+	normalizer := services.NewImageNormalizer()
+	coordinator := services.NewRequestCoordinator()
+
+	// Set up test data in the mock registry
+	mockRegistry.AddMockImage(
+		"alpine-curl-git",
+		"latest",
+		"sha256:abc123def456789",
+		[]byte(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json"}`),
+		1024*1024,
+	)
+
+	registryService := services.NewRegistryService(&services.RegistryServiceConfig{
+		BackingRegistry:    mockRegistry,
+		BuildService:       mockBuilder,
+		ImageNormalizer:    normalizer,
+		RequestCoordinator: coordinator,
+		Logger:             logger,
+	})
+
+	// Create server
+	serverLib := lib.NewServer(config, logger, registryService)
+	return httptest.NewServer(serverLib.GetHandler())
+}
 
 var _ = Describe("Manifest GET API Contract", func() {
 	var (
@@ -17,8 +80,7 @@ var _ = Describe("Manifest GET API Contract", func() {
 	)
 
 	BeforeEach(func() {
-		// This will fail until we implement the actual handler in T030
-		server = httptest.NewServer(http.NotFoundHandler())
+		server = createManifestTestServer()
 		client = &http.Client{}
 	})
 

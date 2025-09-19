@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -46,6 +47,14 @@ func (mh *ManifestHandler) handleGetManifest(w http.ResponseWriter, r *http.Requ
 			return
 		}
 
+		// Handle validation errors (invalid image names) as 404
+		if strings.Contains(err.Error(), "validation failed") ||
+		   strings.Contains(err.Error(), "unsupported distribution") ||
+		   strings.Contains(err.Error(), "image name must contain") {
+			mh.writeError(w, "NAME_INVALID", fmt.Sprintf("repository name not valid: %s", err.Error()), http.StatusNotFound)
+			return
+		}
+
 		if strings.Contains(err.Error(), "build") && strings.Contains(err.Error(), "progress") {
 			w.Header().Set("Retry-After", "30")
 			mh.writeError(w, "BUILD_IN_PROGRESS", "Image is being built, please retry", http.StatusAccepted)
@@ -62,9 +71,13 @@ func (mh *ManifestHandler) handleGetManifest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Compute proper SHA256 digest of the manifest
+	hash := sha256.Sum256(manifestBytes)
+	digest := fmt.Sprintf("sha256:%x", hash)
+
 	w.Header().Set("Content-Type", manifest.MediaType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(manifestBytes)))
-	w.Header().Set("Docker-Content-Digest", "sha256:"+fmt.Sprintf("%x", manifestBytes))
+	w.Header().Set("Docker-Content-Digest", digest)
 	w.WriteHeader(http.StatusOK)
 
 	if r.Method == http.MethodGet {

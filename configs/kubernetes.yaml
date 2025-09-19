@@ -1,0 +1,144 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: on-demand-registry-config
+  namespace: default
+data:
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+  SERVER_HOST: "0.0.0.0"
+  SERVER_PORT: "8080"
+  SERVER_READ_TIMEOUT: "60"
+  SERVER_WRITE_TIMEOUT: "60"
+  SERVER_IDLE_TIMEOUT: "300"
+  REGISTRY_TYPE: "docker"
+  REGISTRY_URL: "https://registry-1.docker.io"
+  REGISTRY_NAMESPACE: "your-organization"
+  BUILD_SERVICE_TYPE: "docker"
+  BUILD_TIMEOUT: "600"
+  BUILD_RETRIES: "3"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: registry-credentials
+  namespace: default
+type: Opaque
+data:
+  # Base64 encoded values
+  # echo -n "your-username" | base64
+  username: eW91ci11c2VybmFtZQ==
+  # echo -n "your-password" | base64
+  password: eW91ci1wYXNzd29yZA==
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: on-demand-registry
+  namespace: default
+  labels:
+    app: on-demand-registry
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: on-demand-registry
+  template:
+    metadata:
+      labels:
+        app: on-demand-registry
+    spec:
+      containers:
+      - name: registry
+        image: on-demand-registry:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        envFrom:
+        - configMapRef:
+            name: on-demand-registry-config
+        env:
+        - name: REGISTRY_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: registry-credentials
+              key: username
+        - name: REGISTRY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: registry-credentials
+              key: password
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: docker-socket
+          mountPath: /var/run/docker.sock
+      volumes:
+      - name: docker-socket
+        hostPath:
+          path: /var/run/docker.sock
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: on-demand-registry-service
+  namespace: default
+  labels:
+    app: on-demand-registry
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: on-demand-registry
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: on-demand-registry-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  rules:
+  - host: registry.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: on-demand-registry-service
+            port:
+              number: 80

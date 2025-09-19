@@ -45,10 +45,19 @@ func (th *TagsHandler) handleListTags(w http.ResponseWriter, r *http.Request) {
 	tags, err := th.registryService.ListTags(ctx, imageName)
 
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "no tags found") {
+		if strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "no tags found") ||
+		   strings.Contains(err.Error(), "unsupported distribution") {
 			th.writeError(w, "NAME_UNKNOWN", fmt.Sprintf("repository name not known: %s", imageName), http.StatusNotFound)
 			return
 		}
+
+		// Handle validation errors (invalid image names) as 404
+		if strings.Contains(err.Error(), "validation failed") ||
+		   strings.Contains(err.Error(), "image name must contain") {
+			th.writeError(w, "NAME_INVALID", fmt.Sprintf("repository name not valid: %s", err.Error()), http.StatusNotFound)
+			return
+		}
+
 		th.writeError(w, "INTERNAL_ERROR", err.Error(), http.StatusInternalServerError)
 		return
 	}

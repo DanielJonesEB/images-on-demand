@@ -21,7 +21,15 @@
       "Read(///**)",
       "Read(//workspaces/**)",
       "Bash(timeout 30s go test -v ./tests/integration/...)",
-      "Bash(timeout 15s go test -v ./tests/integration -run \"TestIntegration\" -ginkgo.focus=\"should return 200 OK with health status\")"
+      "Bash(timeout 15s go test -v ./tests/integration -run \"TestIntegration\" -ginkgo.focus=\"should return 200 OK with health status\")",
+      "Bash(make:*)",
+      "Bash(./bin/registry:*)",
+      "Bash(awk:*)",
+      "Bash(timeout 30s go test:*)",
+      "Bash(grep:*)",
+      "Bash(xxd:*)",
+      "Bash(timeout 60s go test:*)",
+      "Bash(timeout 120s go test -v ./tests/contract -run \"TestContract\" -ginkgo.focus=\"API|Version|List\" --timeout=2m)"
     ],
     "deny": [],
     "ask": []

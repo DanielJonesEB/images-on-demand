@@ -54,6 +54,15 @@ func (bh *BlobHandler) handleGetBlob(w http.ResponseWriter, r *http.Request) {
 			bh.writeError(w, "BLOB_UNKNOWN", fmt.Sprintf("blob unknown: %s", digest), http.StatusNotFound)
 			return
 		}
+
+		// Handle validation errors (invalid image names) as 404
+		if strings.Contains(err.Error(), "validation failed") ||
+		   strings.Contains(err.Error(), "unsupported distribution") ||
+		   strings.Contains(err.Error(), "image name must contain") {
+			bh.writeError(w, "NAME_INVALID", fmt.Sprintf("repository name not valid: %s", err.Error()), http.StatusNotFound)
+			return
+		}
+
 		bh.writeError(w, "INTERNAL_ERROR", err.Error(), http.StatusInternalServerError)
 		return
 	}

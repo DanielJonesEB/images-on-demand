@@ -144,3 +144,7 @@ func (s *Server) Stop(ctx context.Context) error {
 func (s *Server) GetAddr() string {
 	return s.server.Addr
 }
+
+func (s *Server) GetHandler() http.Handler {
+	return s.withLogging(s.mux)
+}

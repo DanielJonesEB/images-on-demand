@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  on-demand-registry:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # Server Configuration
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8080"
+      SERVER_READ_TIMEOUT: "60"
+      SERVER_WRITE_TIMEOUT: "60"
+      SERVER_IDLE_TIMEOUT: "300"
+
+      # Registry Configuration
+      REGISTRY_TYPE: "docker"
+      REGISTRY_URL: "https://registry-1.docker.io"
+      REGISTRY_NAMESPACE: "your-organization"
+      REGISTRY_USERNAME: "${REGISTRY_USERNAME}"
+      REGISTRY_PASSWORD: "${REGISTRY_PASSWORD}"
+
+      # Build Configuration
+      BUILD_SERVICE_TYPE: "docker"
+      BUILD_TIMEOUT: "600"
+      BUILD_RETRIES: "3"
+
+      # Logging Configuration
+      LOG_LEVEL: "info"
+      LOG_FORMAT: "json"
+
+    volumes:
+      # Mount Docker socket for building images
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    restart: unless-stopped
+
+  # Optional: Add a local registry for testing
+  local-registry:
+    image: registry:2
+    ports:
+      - "5000:5000"
+    environment:
+      REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY: /var/lib/registry
+    volumes:
+      - registry-data:/var/lib/registry
+    restart: unless-stopped
+
+volumes:
+  registry-data:

@@ -183,6 +183,13 @@ func (mbr *MockBackingRegistry) AddMockImage(imageName, tag, digest string, mani
 	mbr.blobs[digest] = []byte("mock-blob-content")
 }
 
+func (mbr *MockBackingRegistry) AddMockBlob(digest string, content []byte) {
+	mbr.mu.Lock()
+	defer mbr.mu.Unlock()
+
+	mbr.blobs[digest] = content
+}
+
 func (mbr *MockBackingRegistry) RemoveMockImage(imageName, tag string) {
 	mbr.mu.Lock()
 	defer mbr.mu.Unlock()

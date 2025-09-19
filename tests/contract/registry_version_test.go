@@ -1,11 +1,16 @@
 package contract_test
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"on-demand-container-registry/src/lib"
+	"on-demand-container-registry/src/services"
 )
 
 var _ = Describe("Registry Version API Contract", func() {
@@ -15,8 +20,51 @@ var _ = Describe("Registry Version API Contract", func() {
 	)
 
 	BeforeEach(func() {
-		// This will fail until we implement the actual handler in T029
-		server = httptest.NewServer(http.NotFoundHandler())
+		// Create a minimal logger for testing
+		logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
+
+		// Create test configuration
+		config := &lib.Config{
+			Server: lib.ServerConfig{
+				Host:         "localhost",
+				Port:         8080,
+				ReadTimeout:  30,
+				WriteTimeout: 30,
+				IdleTimeout:  120,
+			},
+			Registry: lib.RegistryConfig{
+				Type:      "mock",
+				URL:       "",
+				Namespace: "test",
+			},
+			Build: lib.BuildConfig{
+				ServiceType: "mock",
+				Timeout:     60,
+				Retries:     1,
+			},
+			Logging: lib.LoggingConfig{
+				Level:  "error",
+				Format: "text",
+			},
+		}
+
+		// Create services
+		mockRegistry := services.NewMockBackingRegistry()
+		mockBuilder := services.NewMockBuildService()
+		normalizer := services.NewImageNormalizer()
+		coordinator := services.NewRequestCoordinator()
+
+		registryService := services.NewRegistryService(&services.RegistryServiceConfig{
+			BackingRegistry:    mockRegistry,
+			BuildService:       mockBuilder,
+			ImageNormalizer:    normalizer,
+			RequestCoordinator: coordinator,
+			Logger:             logger,
+		})
+
+		// Create server
+		serverLib := lib.NewServer(config, logger, registryService)
+		server = httptest.NewServer(serverLib.GetHandler())
 		client = &http.Client{}
 	})
 

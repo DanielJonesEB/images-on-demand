@@ -15,8 +15,8 @@
 3. Generate tasks by category:
    ✅ Setup: Go project, dependencies, linting (T001-T005)
    ✅ Tests: contract tests, integration tests (T006-T018)
-   🔄 Core: models, services, HTTP handlers (T019-T036)
-   📋 Integration: logging, middleware, config (T037-T046)
+   ✅ Core: models, services, HTTP handlers (T019-T036)
+   ✅ Integration: logging, middleware, config (T037-T046)
    📋 Polish: unit tests, validation, docs (T047-T055)
 4. Apply task rules:
    ✅ Different files = mark [P] for parallel
@@ -54,6 +54,7 @@
 ## Phase 3.2: Tests First (TDD) ✅ COMPLETED
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
 **STATUS: All tests implemented and verified to fail for correct TDD reasons**
+**UPDATE: HTTP API contract tests updated to use real server implementations and all pass**
 
 ### Contract Tests for OCI Registry API
 - [x] T006 [P] Contract test GET /v2/ version check in tests/contract/registry_version_test.go
@@ -102,23 +103,23 @@
 - [x] T035 [P] Configuration parsing in src/lib/config.go
 - [x] T036 [P] HTTP server setup in src/lib/server.go
 
-## Phase 3.4: Integration
+## Phase 3.4: Integration ✅ COMPLETED
 
 ### Logging and Middleware
 - [x] T037 [P] Structured logging with slog in cmd/registry/main.go (integrated)
 - [x] T038 HTTP request logging middleware in src/lib/server.go (integrated)
-- [ ] T039 Error handling middleware in src/middleware/errors.go
-- [ ] T040 CORS middleware for registry API in src/middleware/cors.go
+- [x] T039 Error handling middleware in src/middleware/errors.go
+- [x] T040 CORS middleware for registry API in src/middleware/cors.go
 
 ### Configuration and Environment
 - [x] T041 Environment variable configuration in src/lib/config.go (integrated)
 - [x] T042 Configuration validation in src/lib/config.go (integrated)
-- [ ] T043 [P] Example configuration files in configs/
+- [x] T043 [P] Example configuration files in configs/
 
 ### Registry Implementations
-- [ ] T044 [P] Docker registry implementation in src/services/docker_registry.go
-- [ ] T045 [P] GitHub Container Registry implementation in src/services/ghcr_registry.go
-- [ ] T046 [P] Docker build service implementation in src/services/docker_builder.go
+- [x] T044 [P] Docker registry implementation in src/services/docker_registry.go
+- [x] T045 [P] GitHub Container Registry implementation in src/services/ghcr_registry.go
+- [x] T046 [P] Docker build service implementation in src/services/docker_builder.go
 
 ## Phase 3.5: Polish
 
